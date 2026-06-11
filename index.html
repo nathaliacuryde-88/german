@@ -117,6 +117,17 @@
   .rec-note{font-size:.76rem; color:var(--muted); width:100%}
   audio{width:100%; margin-top:8px}
 
+  .reclist{width:100%; display:flex; flex-direction:column; gap:8px; margin-top:10px}
+  .recitem{background:var(--inner); border-radius:12px; padding:10px 12px;
+    display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:.82rem}
+  .recitem .tag{background:#fbfaf6; border:1px solid var(--line); border-radius:99px;
+    padding:2px 9px; font-size:.7rem; font-weight:800}
+  .recitem .date{color:var(--muted)}
+  .recitem .mini{background:#fbfaf6; border:1px solid var(--line); border-radius:8px;
+    padding:4px 10px; font-size:.78rem; font-weight:700; cursor:pointer; font-family:inherit; color:var(--ink)}
+  .recitem .mini.del{color:var(--bad)}
+  .recitem audio{flex:1 1 100%; margin:4px 0 0; height:36px}
+
   .gridwrap h2{font-family:var(--head); font-weight:400; font-size:1.25rem; margin:26px 0 12px}
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(32px,1fr)); gap:6px}
   .cell{aspect-ratio:1; border-radius:10px; background:var(--inner); border:1px solid var(--line);
@@ -192,10 +203,11 @@
 
     <div class="rec-row">
       <button class="btn ghost" id="recBtn">● Aufnehmen</button>
-      <button class="btn ghost" id="dlBtn" style="display:none">⬇ Aufnahme sichern</button>
+      <button class="btn ghost" id="dlBtn" style="display:none">⬇ Als Datei sichern</button>
       <span id="recState"></span>
       <audio id="player" controls style="display:none"></audio>
-      <span class="rec-note">Aufnahmen leben nur auf dieser Seite, bis du sie sicherst. An Benchmark-Tagen (1, 28, 50, 89) immer „Aufnahme sichern“ tippen — du vergleichst sie später.</span>
+      <span class="rec-note">Aufnahmen werden automatisch auf diesem Gerät gespeichert und erscheinen hier beim jeweiligen Tag. An Benchmark-Tagen (1, 28, 50, 89) zusätzlich mit ⬇ als Datei sichern — als Backup, falls der Browser-Speicher geleert wird.</span>
+      <div class="reclist" id="dayRecs"></div>
     </div>
   </div>
 
@@ -208,6 +220,12 @@
       <span class="l-view"><i></i>angezeigt</span>
     </div>
   </div>
+
+  <details class="method" id="allRecsBox">
+    <summary>🎙 Meine Aufnahmen (<span id="recCount">0</span>)</summary>
+    <p>Alle Aufnahmen, nach Tag sortiert — ideal für die Benchmark-Vergleiche (Tag 1 → 28 → 50 → 89).</p>
+    <div class="reclist" id="allRecs"></div>
+  </details>
 
   <details class="method">
     <summary>Warum dieser Plan zu fließendem Sprechen führt (die Methode)</summary>
@@ -415,6 +433,7 @@ function render(){
     c.onclick=()=>{ viewDay=i; render(); window.scrollTo({top:0,behavior:"smooth"}); };
     grid.appendChild(c);
   }
+  renderRecs();
 }
 for(const k in TABS){
   document.getElementById(TABS[k].btn).onclick=()=>{ activeTab=k; render(); };
@@ -461,6 +480,75 @@ timerBtn.onclick=()=>{
 };
 tShow();
 
+/* ===== Recordings storage (IndexedDB — persists on this device) ===== */
+let db=null;
+function idb(){
+  return new Promise((res,rej)=>{
+    if(db) return res(db);
+    if(!window.indexedDB) return rej(new Error("no idb"));
+    const rq=indexedDB.open("sprechzeit-recs",1);
+    rq.onupgradeneeded=()=>{ rq.result.createObjectStore("recordings",{keyPath:"id",autoIncrement:true}); };
+    rq.onsuccess=()=>{ db=rq.result; res(db); };
+    rq.onerror=()=>rej(rq.error);
+  });
+}
+function idbAdd(rec){ return idb().then(d=>new Promise((res,rej)=>{
+  const tx=d.transaction("recordings","readwrite");
+  const rq=tx.objectStore("recordings").add(rec);
+  rq.onsuccess=()=>res(rq.result); tx.onerror=()=>rej(tx.error);
+})); }
+function idbAll(){ return idb().then(d=>new Promise((res,rej)=>{
+  const rq=d.transaction("recordings").objectStore("recordings").getAll();
+  rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error);
+})); }
+function idbDel(id){ return idb().then(d=>new Promise((res,rej)=>{
+  const tx=d.transaction("recordings","readwrite");
+  tx.objectStore("recordings").delete(id);
+  tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
+})); }
+
+let recUrls=[];
+function fmtSize(b){ return b>1048576 ? (b/1048576).toFixed(1)+" MB" : Math.max(1,Math.round(b/1024))+" KB"; }
+function extOf(mime){ return (mime&&(mime.includes("mp4")||mime.includes("aac")))?"m4a":"webm"; }
+function recRow(r, withTag){
+  const div=document.createElement("div"); div.className="recitem";
+  if(withTag){
+    const t=document.createElement("button"); t.className="tag"; t.textContent="Tag "+r.day;
+    t.title=`Zu Tag ${r.day} springen`; t.style.cursor="pointer";
+    t.onclick=()=>{ viewDay=r.day; activeTab="task"; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+    div.appendChild(t);
+  }
+  const m=document.createElement("span"); m.className="date";
+  m.textContent=new Date(r.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+fmtSize(r.blob.size);
+  div.appendChild(m);
+  const dl=document.createElement("button"); dl.className="mini"; dl.textContent="⬇"; dl.title="Als Datei sichern";
+  dl.onclick=()=>{
+    const a=document.createElement("a"); const u=URL.createObjectURL(r.blob);
+    a.href=u;
+    a.download=`sprechzeit-tag-${String(r.day).padStart(2,"0")}-${new Date(r.ts).toISOString().slice(0,10)}.${extOf(r.mime)}`;
+    a.click(); setTimeout(()=>URL.revokeObjectURL(u),10000);
+  };
+  div.appendChild(dl);
+  const del=document.createElement("button"); del.className="mini del"; del.textContent="✕"; del.title="Löschen";
+  del.onclick=()=>{ if(confirm(`Aufnahme von Tag ${r.day} wirklich löschen?`)) idbDel(r.id).then(renderRecs); };
+  div.appendChild(del);
+  const au=document.createElement("audio"); au.controls=true; au.preload="none";
+  const u=URL.createObjectURL(r.blob); recUrls.push(u); au.src=u;
+  div.appendChild(au);
+  return div;
+}
+async function renderRecs(){
+  let all=[];
+  try{ all=await idbAll(); }catch(e){ return; }
+  recUrls.forEach(u=>URL.revokeObjectURL(u)); recUrls=[];
+  all.sort((a,b)=>(a.day-b.day)||(a.ts-b.ts));
+  const dayBox=document.getElementById("dayRecs"); dayBox.innerHTML="";
+  all.filter(r=>r.day===viewDay).forEach(r=>dayBox.appendChild(recRow(r,false)));
+  const allBox=document.getElementById("allRecs"); allBox.innerHTML="";
+  all.forEach(r=>allBox.appendChild(recRow(r,true)));
+  document.getElementById("recCount").textContent=all.length;
+}
+
 /* ===== Recorder (MediaRecorder) ===== */
 let mediaRec=null, chunks=[], lastBlob=null;
 const recBtn=document.getElementById("recBtn"), recState=document.getElementById("recState"),
@@ -474,14 +562,27 @@ recBtn.onclick=async ()=>{
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     chunks=[];
+    const recDay=viewDay; // bind the recording to the day visible when it started
     mediaRec=new MediaRecorder(stream);
     mediaRec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
-    mediaRec.onstop=()=>{
+    mediaRec.onstop=async ()=>{
       stream.getTracks().forEach(t=>t.stop());
       lastBlob=new Blob(chunks,{type:mediaRec.mimeType||"audio/webm"});
-      player.src=URL.createObjectURL(lastBlob);
-      player.style.display="block"; dlBtn.style.display="inline-block";
-      recBtn.innerHTML="● Neu aufnehmen"; recState.innerHTML="";
+      recBtn.innerHTML="● Aufnehmen";
+      try{
+        // ask the browser not to evict our storage under pressure
+        if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+        await idbAdd({day:recDay, ts:Date.now(), mime:lastBlob.type, blob:lastBlob});
+        recState.textContent="✓ Gespeichert";
+        setTimeout(()=>{ if(recState.textContent==="✓ Gespeichert") recState.textContent=""; },3000);
+        player.style.display="none"; dlBtn.style.display="none";
+      }catch(e){
+        // storage failed (private mode etc.) — fall back to in-page playback + download
+        recState.textContent="Speichern nicht möglich — bitte mit ⬇ als Datei sichern.";
+        player.src=URL.createObjectURL(lastBlob);
+        player.style.display="block"; dlBtn.style.display="inline-block";
+      }
+      renderRecs();
     };
     mediaRec.start();
     recBtn.textContent="■ Stopp";
@@ -494,8 +595,7 @@ dlBtn.onclick=()=>{
   if(!lastBlob) return;
   const a=document.createElement("a");
   a.href=URL.createObjectURL(lastBlob);
-  const ext=(lastBlob.type.includes("mp4")||lastBlob.type.includes("aac"))?"m4a":"webm";
-  a.download=`sprechzeit-tag-${String(viewDay).padStart(2,"0")}.${ext}`;
+  a.download=`sprechzeit-tag-${String(viewDay).padStart(2,"0")}.${extOf(lastBlob.type)}`;
   a.click();
 };
 
