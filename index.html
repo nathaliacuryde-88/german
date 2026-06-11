@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>Sprechzeit — 90 Days to Spoken Fluency</title>
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#ffffff; --ink:#1c1d20; --muted:#6b6f76;
+    --accent:#c9a227; --accent-ink:#7a6010; --ok:#2e8b57; --bad:#b3423a;
+    --line:#e6e3dc; --chip:#efece4; --shadow:0 2px 14px rgba(0,0,0,.07);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111418; --card:#1b1f24; --ink:#eceae5; --muted:#9aa0a8;
+      --accent:#e3b832; --accent-ink:#e3b832; --ok:#5fbf8a; --bad:#e07b72;
+      --line:#2a2f36; --chip:#242a31; --shadow:0 2px 14px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5; padding-bottom:40px;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:16px}
+  header{padding:20px 0 8px}
+  h1{font-size:1.35rem; margin:0 0 2px; letter-spacing:.2px}
+  h1 .flag{font-size:1.1rem}
+  .sub{color:var(--muted); font-size:.88rem; margin:0 0 14px}
+
+  .stats{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:12px;
+        padding:8px 14px; font-size:.85rem; box-shadow:var(--shadow)}
+  .stat b{font-size:1.05rem}
+  .bar{height:8px; background:var(--chip); border-radius:99px; overflow:hidden; margin:6px 0 18px}
+  .bar i{display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s}
+
+  .daynav{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px}
+  .daynav button{
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:12px; padding:10px 16px; font-size:1rem; cursor:pointer; box-shadow:var(--shadow);
+  }
+  .daynav button:disabled{opacity:.35; cursor:default}
+  .daynav .where{font-weight:600; font-size:.95rem; text-align:center}
+  .daynav .where small{display:block; color:var(--muted); font-weight:400; font-size:.78rem}
+  .jump-today{border:none; background:none; color:var(--accent-ink); font-size:.82rem;
+              cursor:pointer; text-decoration:underline; padding:2px}
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:20px; margin-bottom:16px;
+  }
+  .phasechip{
+    display:inline-block; background:var(--chip); color:var(--accent-ink);
+    border-radius:99px; padding:3px 12px; font-size:.74rem; font-weight:700;
+    letter-spacing:.4px; text-transform:uppercase; margin-bottom:8px;
+  }
+  .daytitle{font-size:1.25rem; font-weight:700; margin:0 0 14px}
+  .done-banner{
+    display:none; background:var(--chip); border-radius:10px; padding:8px 12px;
+    color:var(--ok); font-weight:600; font-size:.88rem; margin-bottom:12px;
+  }
+  .card.is-done .done-banner{display:block}
+
+  .sect{margin-bottom:16px}
+  .sect h3{
+    font-size:.78rem; text-transform:uppercase; letter-spacing:.6px;
+    color:var(--muted); margin:0 0 6px;
+  }
+  .sect.task h3{color:var(--accent-ink)}
+  .sect.crit h3{color:var(--ok)}
+  .sect.avoid h3{color:var(--bad)}
+  .sect .body{font-size:.96rem; white-space:pre-line}
+  .sect .body ul{margin:6px 0 0; padding-left:20px}
+  .sect .body li{margin-bottom:3px}
+  .sect.avoid .body{color:var(--bad)}
+
+  .tools{display:flex; gap:10px; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line); padding-top:16px}
+  .btn{
+    border:none; border-radius:12px; padding:12px 18px; font-size:.95rem; font-weight:600;
+    cursor:pointer; box-shadow:var(--shadow);
+  }
+  .btn.primary{background:var(--accent); color:#1c1500}
+  .btn.ghost{background:var(--chip); color:var(--ink)}
+  .btn.danger{background:transparent; color:var(--bad); border:1px solid var(--bad); box-shadow:none}
+  .btn:active{transform:scale(.98)}
+  .timer{font-variant-numeric:tabular-nums; font-size:1.5rem; font-weight:700; min-width:90px}
+  .timer.alert{color:var(--bad)}
+
+  .rec-row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px}
+  .rec-dot{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--bad);
+           margin-right:6px; animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .rec-note{font-size:.78rem; color:var(--muted); width:100%}
+  audio{width:100%; margin-top:8px}
+
+  .gridwrap h2{font-size:1rem; margin:24px 0 10px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(34px,1fr)); gap:6px}
+  .cell{
+    aspect-ratio:1; border-radius:9px; background:var(--chip); border:1px solid var(--line);
+    font-size:.7rem; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; color:var(--muted); font-weight:600;
+  }
+  .cell.done{background:var(--ok); color:#fff; border-color:var(--ok)}
+  .cell.current{outline:2px solid var(--accent); outline-offset:1px; color:var(--ink)}
+  .legend{display:flex; gap:14px; font-size:.78rem; color:var(--muted); margin-top:8px}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  .legend .l-done i{background:var(--ok)} .legend .l-cur i{outline:2px solid var(--accent); background:var(--chip)}
+
+  details.method{margin-top:24px; color:var(--muted); font-size:.88rem}
+  details.method summary{cursor:pointer; font-weight:600; color:var(--ink)}
+  details.method p{margin:10px 0}
+  .footer-actions{margin-top:24px; display:flex; gap:10px; flex-wrap:wrap}
+
+  @media (max-width:480px){
+    .wrap{padding:12px}
+    .card{padding:16px}
+    .daytitle{font-size:1.12rem}
+    .grid{grid-template-columns:repeat(10,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="flag">🇩🇪</span> Sprechzeit</h1>
+    <p class="sub">90 days · 15 minutes a day · B2 → confident spoken fluency. One task per day. No detours.</p>
+    <div class="stats">
+      <div class="stat">Done <b id="stDone">0</b>/90</div>
+      <div class="stat">Streak <b id="stStreak">0</b> 🔥</div>
+      <div class="stat">Phase <b id="stPhase">1</b>/3</div>
+    </div>
+    <div class="bar"><i id="bar" style="width:0%"></i></div>
+  </header>
+
+  <div class="daynav">
+    <button id="prevBtn" aria-label="Previous day">←</button>
+    <div class="where">
+      <span id="whereTxt">Day 1 of 90</span>
+      <small><button class="jump-today" id="jumpBtn">jump to current day</button></small>
+    </div>
+    <button id="nextBtn" aria-label="Next day">→</button>
+  </div>
+
+  <div class="card" id="dayCard">
+    <span class="phasechip" id="phaseChip"></span>
+    <div class="done-banner">✓ Completed — well done. Tomorrow: next day, same time.</div>
+    <p class="daytitle" id="dayTitle"></p>
+
+    <div class="sect task">
+      <h3>🎯 Your one task (max 15 min)</h3>
+      <div class="body" id="taskBody"></div>
+    </div>
+    <div class="sect crit">
+      <h3>✅ You did it right if…</h3>
+      <div class="body" id="critBody"></div>
+    </div>
+    <div class="sect avoid">
+      <h3>🚫 Not today (don't waste time on this)</h3>
+      <div class="body" id="avoidBody"></div>
+    </div>
+
+    <div class="tools">
+      <span class="timer" id="timer">15:00</span>
+      <button class="btn ghost" id="timerBtn">Start timer</button>
+      <button class="btn primary" id="doneBtn">Mark as done ✓</button>
+    </div>
+
+    <div class="rec-row">
+      <button class="btn ghost" id="recBtn">● Record yourself</button>
+      <button class="btn ghost" id="dlBtn" style="display:none">⬇ Save recording</button>
+      <span id="recState"></span>
+      <audio id="player" controls style="display:none"></audio>
+      <span class="rec-note">Recordings live only on this page until you save them. On benchmark days (1, 28, 50, 89) always tap “Save recording” — you'll compare them later.</span>
+    </div>
+  </div>
+
+  <div class="gridwrap">
+    <h2>All 90 days</h2>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span class="l-done"><i></i>done</span>
+      <span class="l-cur"><i></i>current day</span>
+    </div>
+  </div>
+
+  <details class="method">
+    <summary>Why this plan gets you to spoken fluency (the method)</summary>
+    <p><b>Your bottleneck at B2 is not knowledge — it's retrieval speed.</b> You know the grammar and the words; they're just not available fast enough while your mouth is moving. So every single day here is output. There is zero "study" in this plan.</p>
+    <p><b>Four engines drive the plan:</b> (1) <i>Automaticity drills</i> — 4/3/2 repetitions, speed answers, shadowing — train your brain to assemble sentences faster. (2) <i>The record→transcribe→correct loop</i> is your feedback system: you find and fix your own recurring errors, which is the only correction that sticks. (3) <i>Real conversations</i> (12 of them, from week 5) add unpredictability — the thing solo practice can't fake. (4) <i>Benchmark recordings</i> on days 1, 28, 50 and 89 use the same topic, so progress is audible, not imagined.</p>
+    <p><b>The difficulty ratchets:</b> allowed pauses shrink from 3 s to 2 s, monologues grow from 2 to 6 minutes, topics move from everyday to abstract, and partners go from patient to native-speed. If a day fails its criterion, just repeat it tomorrow — the plan advances by completion, not by calendar, so a bad day costs you one day, never the plan.</p>
+    <p><b>The “Not today” line matters as much as the task.</b> The classic B2 trap is retreating into comfortable input: grammar books, vocab apps, passive Netflix. Those feel like progress and don't move speaking. The plan names the trap each day so you skip it.</p>
+  </details>
+
+  <div class="footer-actions">
+    <button class="btn danger" id="resetBtn">Reset all progress</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= 90-DAY PLAN =================
+   Phase 1 (1–30): Flow — kill the pause
+   Phase 2 (31–60): Precision under pressure
+   Phase 3 (61–90): Spontaneity & the real world */
+const PHASES = [
+  {name:"Phase 1 · Flow — kill the pause", from:1, to:30},
+  {name:"Phase 2 · Precision under pressure", from:31, to:60},
+  {name:"Phase 3 · Spontaneity & real world", from:61, to:90},
+];
+const PLAN = [
+{d:1, t:"Baseline recording (benchmark)", task:"Record a 3-minute monologue, no preparation, no notes: „Wer bin ich, was mache ich, und warum will ich fließend Deutsch sprechen?“ Hit record and talk until the 3 minutes are full, even if it's ugly. Save the file — you will compare against it on days 28, 50 and 89.", crit:"You have a saved 3-minute recording, entirely in German, recorded in one take.", avoid:"Do NOT re-record to sound better. The baseline must be honest — a polished baseline ruins your ability to measure progress."},
+{d:2, t:"4/3/2 fluency drill: Mein Alltag", task:"Speak about „Mein Alltag von morgens bis abends“ three times in a row: first 4 minutes, then the same content in 3 minutes, then in 2 minutes. Same story, less time — you're forced to get faster and denser each round.", crit:"In the final 2-minute round you have no silent pause longer than 3 seconds.", avoid:"Do NOT write notes or a script first. The drill only works if retrieval happens live."},
+{d:3, t:"Shadowing #1: rhythm", task:"Pick a 1–2 minute clip of clear spoken German (Tagesschau in 100 Sekunden, Easy German, any podcast). Play it and speak ALONG with the speaker simultaneously — same words, same speed. Do 5 passes of the same clip.", crit:"On pass 5 you stay in sync with the speaker for at least 60 consecutive seconds.", avoid:"Do NOT stop to look up unknown words. Today is about rhythm and mouth mechanics, not comprehension."},
+{d:4, t:"Filler hunt", task:"Record 2 minutes on „Meine Wohnung / mein Zuhause“. Listen back and count every „ähm“, „äh“, „also…“ used as a stall, and every English word. Write the number down. Then record the same 2 minutes once more, replacing fillers with a silent breath.", crit:"Take 2 has at most HALF the fillers of take 1.", avoid:"Do NOT judge your grammar today. One enemy per day — today it's only fillers."},
+{d:5, t:"Chunk drill: starters & stallers", task:"Drill these 8 chunks aloud, each one inside 2 different sentences of your own (16 sentences total):\n- Ehrlich gesagt …\n- Ich bin mir nicht sicher, aber …\n- Das kommt darauf an, ob …\n- Soweit ich weiß …\n- Was ich damit meine, ist …\n- Im Großen und Ganzen …\n- Es hängt davon ab, wie …\n- Um es kurz zu machen …\nThese buy you thinking time without sounding stuck.", crit:"At the end you can fire off all 8 chunks from memory, each in a fresh sentence, without looking at the list.", avoid:"Do NOT write your sentences down. Mouth only — written practice doesn't transfer to speech."},
+{d:6, t:"Self-interview: 10 instant answers", task:"Ask yourself these questions ALOUD and answer immediately — max 5 seconds of thinking each:\n- Was hast du heute schon gemacht?\n- Was isst du am liebsten und warum?\n- Wie sieht dein perfekter Samstag aus?\n- Was nervt dich an deinem Alltag?\n- Welche App benutzt du am meisten?\n- Was war dein letztes gutes Gespräch?\n- Wohin willst du unbedingt mal reisen?\n- Was machst du, um dich zu entspannen?\n- Worauf freust du dich diese Woche?\n- Was würdest du heute anders machen?", crit:"All 10 answered, each with at least 2 full sentences, each started within 5 seconds.", avoid:"Do NOT redo answers you didn't like. Imperfect-but-instant beats perfect-but-slow — that's the whole skill."},
+{d:7, t:"Week check: Mein Alltag, round 2", task:"Record „Mein Alltag“ again — 2 minutes, cold start. Then listen to it next to your Day 1 baseline. Notice one thing that's already smoother.", crit:"At most 2 pauses longer than 3 seconds in the new recording.", avoid:"Do NOT study anything new today. Check day = comparison only."},
+{d:8, t:"4/3/2 drill: Arbeit / Studium", task:"4/3/2 drill (4 min → 3 min → 2 min, same content) on „Meine Arbeit / mein Studium: was ich mache, was mir gefällt, was mich stresst“.", crit:"Final round: no pause over 3 seconds and no sentence abandoned halfway.", avoid:"Do NOT prepare vocabulary first. If a word is missing, paraphrase around it — that's a feature, not a bug."},
+{d:9, t:"Shadowing #2: melody", task:"New 1–2 minute clip. First pass: don't say words — just HUM the sentence melody (where the voice rises and falls). Then 4 normal shadowing passes copying that melody exaggeratedly.", crit:"On the last pass you hold 30+ consecutive seconds in sync, with the voice going up and down where the speaker's does.", avoid:"Do NOT switch clips mid-task because one feels hard. Hard is the point."},
+{d:10, t:"Record → transcribe → correct #1", task:"Record 90 seconds: „Mein letztes Wochenende“ (forces past tense). Then transcribe it word for word — exactly what you said, errors included. Underline every error you can find yourself. Say the corrected version of your 5 worst sentences aloud, 3× each.", crit:"You found at least 3 of your own errors and spoke the corrected sentences from memory.", avoid:"Do NOT ask a person or AI to correct it before you've tried yourself. Self-detection is the skill being trained."},
+{d:11, t:"Chunk drill: opinions", task:"Drill these 8 opinion chunks aloud, each in 2 of your own sentences:\n- Meiner Meinung nach …\n- Ich halte das für …\n- Ich bin (nicht) davon überzeugt, dass …\n- Einerseits …, andererseits …\n- Da bin ich ganz anderer Meinung.\n- Genau das meine ich!\n- Das sehe ich ähnlich, allerdings …\n- Was mich überzeugt, ist …", crit:"All 8 from memory at the end, each in a fresh sentence about a real opinion you hold.", avoid:"Do NOT drill them with dummy content („Meiner Meinung nach ist das gut“). Real opinions only — emotion glues chunks into memory."},
+{d:12, t:"Three-photo sprint", task:"Open your phone's photo gallery, pick the 3 most recent photos (no cherry-picking!). For each: describe it for 90 seconds nonstop — what's in it, what happened before, what happened after, how you felt.", crit:"All 3 photos done with no pause over 3 seconds.", avoid:"Do NOT skip a photo because it's 'boring'. Making boring things speakable is exactly the fluency muscle."},
+{d:13, t:"Live narration", task:"Pick one routine activity today (cooking, tidying, walking) and narrate it aloud in German the entire time, ~10 minutes: „Ich schneide jetzt die Zwiebel, ich hätte sie vorher schälen sollen …“. When a word is missing, paraphrase in German and keep going.", crit:"You narrated the full activity, and every missing word got a German paraphrase instead of a stop or an English word.", avoid:"Do NOT pause to look words up. Note max 3 words on paper and look them up AFTER, not during."},
+{d:14, t:"Week check: random topic", task:"Number these 1–6, pick one at random (die, or random number app), then speak 2 minutes cold:\n1. Wetter und Jahreszeiten\n2. Mein Lieblingsessen\n3. Technologie in meinem Alltag\n4. Sport und Bewegung\n5. Ein Mensch, der mich geprägt hat\n6. Musik in meinem Leben", crit:"Max 2 pauses over 3 seconds, AND you used at least 3 chunks from days 5/11.", avoid:"Do NOT reroll the topic. In real conversations you don't get to pick either."},
+{d:15, t:"4/3/2 drill: Eine Reise", task:"4/3/2 drill on „Eine Reise, die ich gemacht habe“ — full story in past tense (Perfekt/Präteritum), 4 min → 3 min → 2 min.", crit:"Final round under the 3-second pause rule, story told start to finish in past tense.", avoid:"Do NOT review past-tense forms before starting. Use what comes out; day 17 will catch the errors."},
+{d:16, t:"Shadow & compare", task:"Shadow a 1-minute clip 3 passes, then RECORD your 4th pass. Play your recording next to the original and find 3 sounds or word-melodies where you clearly differ. Drill each of those 3 spots 10× aloud.", crit:"3 concrete differences identified and each drilled 10 times.", avoid:"Do NOT vaguely conclude 'my accent is bad'. Three specific spots, fixed mechanically — that's progress; general self-criticism is not."},
+{d:17, t:"Record → transcribe → correct #2: future plans", task:"Record 90 seconds: „Meine Pläne für die nächsten drei Monate“ — use weil, damit and wenn at least once each. Transcribe, underline errors, special attention: is the verb at the END in those subordinate clauses? Speak corrections aloud 3×.", crit:"Every weil/damit/wenn clause in your transcript has the verb at the end — or each broken one was drilled 3× corrected.", avoid:"Do NOT open a grammar book. Your own transcript is today's only grammar material."},
+{d:18, t:"Paraphrase survival kit", task:"Drill these rescue chunks:\n- Mir fällt das Wort gerade nicht ein, aber es ist so etwas wie …\n- Wie sagt man … das Ding, mit dem man …\n- Anders gesagt: …\n- Es ist das Gegenteil von …\nThen play Taboo against yourself: describe these 5 words in German WITHOUT naming them: der Staubsauger, die Geduld, der Schlüsselbund, das Vorstellungsgespräch, die Gewohnheit.", crit:"All 5 described so clearly that a listener could guess them (re-listen and judge honestly).", avoid:"Do NOT 'just check the translation real quick'. The moment of being stuck WITHOUT rescue-by-dictionary is the training."},
+{d:19, t:"Speed answers: 12 questions", task:"Answer each aloud — speaking must START within 3 seconds:\n- Was hast du heute gefrühstückt?\n- Wohin würdest du morgen reisen, wenn du müsstest?\n- Was war dein letzter Kauf, und warum?\n- Was nervt dich im Straßenverkehr?\n- Welches Buch oder welche Serie empfiehlst du?\n- Was wolltest du als Kind werden?\n- Was würdest du an deiner Stadt ändern?\n- Wofür bist du heute dankbar?\n- Was kochst du am liebsten?\n- Wie sieht dein perfekter Sonntag aus?\n- Was war dein peinlichster Moment in letzter Zeit?\n- Mit wem würdest du gern mal essen gehen?", crit:"12/12 answered, each at least 3 sentences, each started within 3 seconds.", avoid:"Do NOT skip the awkward ones. Hesitation topics are exactly where fluency breaks in real life."},
+{d:20, t:"News retell", task:"Listen to or read ONE short German news item (≤2 min, e.g. Tagesschau in 100 Sekunden, nachrichtenleicht.de). Then put it away and retell it aloud for 90 seconds as if telling a friend: wer, was, wann, warum, und was du davon hältst.", crit:"Your retelling covers who/what/when/why AND ends with one sentence of your own opinion.", avoid:"Do NOT consume more than one news item. One in, one out — input beyond that is today's procrastination."},
+{d:21, t:"Week check: Mein Alltag, round 3", task:"Record „Mein Alltag“ once more, 2 minutes cold. Compare against Day 7's version.", crit:"At most 1 pause over 3 seconds, and at least one complex sentence (weil / obwohl / während) every 30 seconds.", avoid:"Do NOT script it. Yes, it's the third time — that's why it should be fluent by now, unscripted."},
+{d:22, t:"4/3/2 drill: Meine Stadt", task:"4/3/2 drill on „Was ich an meiner Stadt liebe und was ich hasse“ — both sides, with reasons.", crit:"Final 2-minute round under the 3-second pause rule, at least 2 things loved and 2 hated, each with a weil-clause.", avoid:"Do NOT research facts about your city. Opinions need no Wikipedia."},
+{d:23, t:"Shadowing #3: native speed", task:"Pick a natural-speed podcast clip (not learner content — e.g. Lage der Nation, Fest & Flauschig, any native podcast), 1 minute. Shadow it 5 passes. It will feel too fast. Stay on it.", crit:"By pass 5 you hold 45 consecutive seconds in sync, even if some words blur.", avoid:"Do NOT downgrade to a slow learner-podcast. Controlled overwhelm today is what makes real Germans sound slower next month."},
+{d:24, t:"Record → transcribe → correct #3: Nebensätze", task:"Record 2 minutes: „Warum mein Deutsch besser wird (und was noch schwer ist)“ — deliberately use many dass / weil / obwohl / wenn clauses. Transcribe and check ONLY one thing: verb position in every subordinate clause.", crit:"At least 8 of 10 subordinate clauses correct — and every wrong one spoken corrected 5×.", avoid:"Do NOT fix other error types you spot. One target per day; the rest get their turn."},
+{d:25, t:"Chunk drill: phone & appointments", task:"Drill these aloud, each in 2 sentences, as if on a real call:\n- Ich rufe an wegen …\n- Ich hätte gern einen Termin für …\n- Könnten Sie mir sagen, ob …\n- Können Sie das bitte wiederholen?\n- Habe ich richtig verstanden, dass …?\n- Würde es auch am … passen?\n- Ich möchte … verschieben / absagen.\n- Vielen Dank, das hilft mir weiter.", crit:"All 8 from memory, spoken at phone-call speed (no pondering between sentences).", avoid:"Do NOT practice silently in your head. Phone German fails at the mouth, not the brain."},
+{d:26, t:"Solo roleplay: three calls", task:"Simulate 3 phone calls aloud, speaking YOUR side fully (imagine the answers):\n1. Arzttermin verschieben, weil etwas dazwischengekommen ist\n2. Beim Internetanbieter ein Problem melden\n3. Einen Tisch reservieren — mit einem Sonderwunsch\nUse yesterday's chunks.", crit:"All 3 calls completed without one word of English, using at least 5 of Day 25's chunks.", avoid:"Do NOT write a dialogue script. Real calls are improvised; so is this."},
+{d:27, t:"Book your first real conversation", task:"Today's task is logistics, and it counts: arrange a real 15-minute German conversation for next week. Options: Tandem app, ConversationExchange, italki/Preply community tutor, a local Sprachcafé, or a German-speaking friend. Book it for around Day 33. Then warm up: answer 5 intro questions aloud (Woher kommst du? Was machst du beruflich? Warum lernst du Deutsch? Was machst du in deiner Freizeit? Wie lange lernst du schon?).", crit:"A real conversation is ACTUALLY scheduled — date, time, person. Plus the 5 intro answers spoken fluently.", avoid:"Do NOT postpone the booking to 'when I'm a bit better'. That moment is a mirage; you book your way to better, not the reverse."},
+{d:28, t:"Phase 1 benchmark", task:"Re-record the Day 1 topic, 3 minutes, cold: „Wer bin ich, was mache ich, warum will ich fließend Deutsch sprechen?“ Play Day 1 and today back to back. Say aloud (in German): 3 things that improved, 3 things still weak. Save the recording.", crit:"New recording has audibly fewer fillers and at most 2 long pauses — and you named 3 concrete weaknesses (they steer Phase 2).", avoid:"Do NOT beat yourself up about the gap to 'fluent'. Day 28 is compared to Day 1, not to native speakers."},
+{d:29, t:"Pronunciation audit", task:"Record yourself reading these pairs, then 1 sentence with each tricky sound:\nHüte/Hütte · Öfen/offen · Kirche/Kirsche · schon/schön · Wein/Wien · Bahn/Bann\nSounds: ü, ö, ch (ich/ach), r. Compare against a dictionary's audio (e.g. dict.cc, Forvo). Pick your 2 weakest sounds and drill each 10× in words and 5× in sentences.", crit:"You can name your 2 weakest sounds and you did the reps on both.", avoid:"Do NOT try to fix every sound. Two sounds, drilled properly, beat eight sounds worried about."},
+{d:30, t:"Free flow: 5 minutes nonstop", task:"One single 5-minute monologue, any topic you like, recorded, no stopping, no restart. Your longest unbroken German speech so far. If you blank, paraphrase, switch angle, keep the mouth moving.", crit:"5 continuous minutes, no pause over 3 seconds, no restart. Phase 1 cleared. 🎉", avoid:"Do NOT pick the 'perfect topic' for more than 30 seconds. Pick fast, talk long."},
+/* ===== PHASE 2 (31–60): Precision under pressure ===== */
+{d:31, t:"Connector upgrade", task:"Drill these 8 connectors aloud, each in 2 spontaneous sentences about your life:\n- allerdings\n- dennoch\n- daher / deshalb\n- außerdem\n- hingegen\n- folglich\n- zwar …, aber …\n- je …, desto …\nThese are what make B2 speech sound C1.", crit:"All 8 used correctly in fresh sentences from memory at the end — including one clean „je …, desto …“.", avoid:"Do NOT keep defaulting to „und“ und „aber“ today. Every connection gets an upgraded connector."},
+{d:32, t:"Structured opinion: Homeoffice", task:"Record 2 minutes on „Sollte Homeoffice der Standard sein?“ with this exact skeleton: These → 2 Argumente → 1 konkretes Beispiel → Fazit. Time the parts roughly: 15s / 60s / 30s / 15s.", crit:"All 4 parts clearly present, plus at least 4 connectors from Day 31.", avoid:"Do NOT brainstorm arguments on paper first. Structure must come out of your mouth in real time — that's the C1 speaking skill."},
+{d:33, t:"REAL CONVERSATION #1", task:"Your booked 15-minute conversation. Goal: survive and enjoy. One assignment: at the end, ask your partner „Was war mein häufigster Fehler?“ and write their answer down.", crit:"You spoke at least 50% of the time, stayed in German, and came away with 1 named recurring error.", avoid:"Do NOT slip into English when stuck — use Day 18's rescue chunks. And do NOT apologize for your German; nobody asked."},
+{d:34, t:"Record → transcribe → correct #4: Präpositionen + Kasus", task:"Record 90 seconds: „Ein typischer Tag — wo ich bin, mit wem, womit ich arbeite“ (forces preposition+case combos: mit+Dat, für+Akk, in+Dat/Akk …). Transcribe and check ONLY preposition cases.", crit:"At least 9 of 10 preposition phrases correct — wrong ones drilled aloud 5× in new sentences.", avoid:"Do NOT review a case table first. Speak, then inspect. Tables before speaking is the B2 trap in its purest form."},
+{d:35, t:"Shadowing #4: argument flow", task:"Find a 1–2 minute clip of someone ARGUING a point (interview, talkshow moment, Kommentar). Shadow 5 passes, copying not just words but the emphasis — which words the speaker punches.", crit:"Final pass in sync 45+ seconds with the same words stressed as the original.", avoid:"Do NOT pick calm news-anchor audio today. You need passion patterns — that's what carries real conversations."},
+{d:36, t:"Random topic gauntlet", task:"Number 1–10, draw FIVE random topics, speak 1 minute on each with an instant start:\n1. KI im Alltag\n2. Bargeld oder Karte?\n3. Massentourismus\n4. Die Vier-Tage-Woche\n5. Haustiere in der Stadt\n6. Bio-Lebensmittel: ihr Geld wert?\n7. Online-Dating\n8. Fremdsprachen als Pflichtfach\n9. Autofreie Innenstädte\n10. Kino oder Streaming?", crit:"5 topics × 1 minute, each started within 3 seconds, each containing at least 1 opinion chunk (Day 11) and 1 connector (Day 31).", avoid:"Do NOT reroll topics you know nothing about. „Ich habe keine Ahnung von X, aber ich vermute …“ is a fluent sentence."},
+{d:37, t:"Conversation repair", task:"Think back to Wednesday's real conversation. Find 3 moments where you got stuck, said it clumsily, or bailed out. Reconstruct each moment aloud and say it the way you WISH you had — fluent version, 3× each.", crit:"3 stuck moments repaired and spoken fluently from memory.", avoid:"Do NOT replay the embarrassment. You're not reliving it; you're patching the exact spot so next time the patch fires instead."},
+{d:38, t:"Konjunktiv II under fire", task:"Answer all 10 aloud, instantly, with full würde/hätte/wäre/könnte sentences:\n- Was würdest du tun, wenn du eine Million gewinnen würdest?\n- Wenn du heute frei hättest — was würdest du machen?\n- Was wäre, wenn du nie Deutsch gelernt hättest?\n- Welchen Beruf hättest du fast gewählt?\n- Was würdest du deinem jüngeren Ich raten?\n- Wo würdest du leben, wenn Geld egal wäre?\n- Was könntest du besser machen, wenn du mehr Zeit hättest?\n- Wen würdest du gern mal treffen?\n- Was hättest du letztes Jahr anders machen sollen?\n- Wie wäre dein Leben ohne Smartphone?", crit:"10/10 with correct Konjunktiv II forms (würde/hätte/wäre/könnte/sollte), no English, instant starts.", avoid:"Do NOT conjugate on paper first. If a form comes out wrong, say the sentence again correctly and move on."},
+{d:39, t:"Structured opinion: Autos raus?", task:"Record 2 minutes: „Sollten Autos aus den Innenstädten verbannt werden?“ Same skeleton as Day 32: These → 2 Argumente → Beispiel → Fazit. New requirement: one of your arguments must use Konjunktiv II („Wenn es weniger Autos gäbe, …“).", crit:"4-part structure complete + at least 1 correct Konjunktiv-II construction + 4 advanced connectors.", avoid:"Do NOT take the side you actually believe. Arguing the other side stretches vocabulary twice as far."},
+{d:40, t:"REAL CONVERSATION #2", task:"15-minute conversation. This time give your partner a job: „Korrigiere mich bitte jedes Mal, wenn ich [your recurring error from conversation #1] falsch mache.“ One error type, live correction.", crit:"Conversation held, ≥50% your airtime, and you can say afterwards how often the target error fired.", avoid:"Do NOT ask them to correct everything. Full correction kills flow; one error type trains it."},
+{d:41, t:"Record → transcribe → correct #5: Adjektivendungen", task:"Record 2 minutes describing „Meine Traumwohnung“ — pack it with adjectives: „eine helle Wohnung mit einem großen Balkon und gemütlichen Möbeln …“. Transcribe, check ONLY adjective endings.", crit:"At least 8 of 10 endings correct, the wrong ones drilled 5× aloud in new noun phrases.", avoid:"Do NOT memorize the declension table again. You've done that for years; today you debug your live output instead."},
+{d:42, t:"Intonation cloning", task:"Take ONE speaker you like (podcast, YouTuber) and pick 5 of their sentences. For each: listen 2×, then record yourself imitating it EXACTLY — speed, melody, attitude, as if doing an impression of them. Compare each against the original.", crit:"On at least 3 of 5 sentences, your recording is rhythm-identical to the original (same pauses, same punch words).", avoid:"Do NOT do this shy and flat. Over-act. Sounding 'too German' to your own ears is what sounding natural feels like from inside."},
+{d:43, t:"Compare & contrast", task:"Pick 2 photos of different places you've been. Speak 2 minutes comparing them using comparatives and contrast language: während, hingegen, im Gegensatz zu, deutlich + Komparativ, bei weitem nicht so … wie.", crit:"At least 5 comparative/contrast constructions, no pause over 3 seconds.", avoid:"Do NOT describe each photo separately. Interweaving two things in one sentence is today's specific muscle."},
+{d:44, t:"Week check: Drei Wünsche", task:"Record 3 minutes: „Wenn ich drei Wünsche frei hätte …“ — what, why, and what would change. Combine the week's tools: Konjunktiv II + advanced connectors + structure.", crit:"At least 6 correct Konjunktiv-II forms, 4 advanced connectors, max 2 pauses over 3 seconds.", avoid:"Do NOT settle for material wishes listed in one sentence each. Each wish gets a 'why' and a consequence — depth, not inventory."},
+{d:45, t:"Word upgrade: kill your defaults", task:"Your 10 default words, each replaced by 2 better ones, drilled in spoken sentences:\ngut → großartig / gelungen · schlecht → furchtbar / enttäuschend · interessant → faszinierend / spannend · machen → erledigen / durchführen · sagen → behaupten / erwähnen · groß → riesig / bedeutend · wichtig → entscheidend / wesentlich · schön → herrlich / beeindruckend · Problem → Herausforderung / Schwierigkeit · denken → davon ausgehen / der Meinung sein", crit:"All 20 upgrades used in your own spoken sentences; at the end, fire 10 of them from memory.", avoid:"Do NOT add these to a flashcard app. Words enter speech through the mouth, today, or not at all."},
+{d:46, t:"Structured opinion: Social Media", task:"Record 2 minutes: „Macht Social Media uns einsamer?“ — full 4-part skeleton. Requirement: at least 5 upgraded words from Day 45 (no „gut“, „interessant“, „wichtig“ allowed!).", crit:"Structure complete + 5 upgraded words + at most 2 long pauses.", avoid:"Do NOT use the words gut, schlecht, interessant, wichtig, schön even once. Forcing the detour is the drill."},
+{d:47, t:"REAL CONVERSATION #3", task:"15-minute conversation, but steer it: bring ONE real question you care about (e.g. „Wie feiert man bei euch eigentlich …?“ / „Was hältst du von …?“) and drive a topic conversation, not small talk.", crit:"The conversation went deeper than Wetter & Wochenende for at least 5 minutes, with you holding opinions in German.", avoid:"Do NOT let it stay in interview mode (they ask, you answer). Ask follow-ups; pull, don't just receive."},
+{d:48, t:"Record → transcribe → correct #6: word order", task:"Record 90 seconds: „Wie ich normalerweise lerne — wann, wie, wo“ (forces Zeit-Art-Ort sequences: „Ich lerne morgens mit Kaffee am Schreibtisch“). Transcribe and check ONLY the Te-Ka-Mo-Lo order in the Mittelfeld.", crit:"At least 8 of 10 sentences with clean time→manner→place order; broken ones drilled aloud 5×.", avoid:"Do NOT obsess over this rule in future free speech — it's a polish rule, not a flow rule. Today only, then trust your ear."},
+{d:49, t:"Shadowing #5: Umgangssprache", task:"Shadow a casual/comedy clip (street interview, Comedy, vlog) 5 passes. Notice and copy the squashed forms: „haste“, „kannste“, „nen“, „eigentlich“ shrunk to „eigntlich“. This is the German that real Germans actually speak.", crit:"Final pass 45 seconds in sync, including the squashed colloquial forms (don't 'correct' them back to written German).", avoid:"Do NOT worry that casual forms will ruin your grammar. Understanding fast casual speech is half of every real conversation you'll have."},
+{d:50, t:"HALFWAY BENCHMARK", task:"Re-record the Day 1 topic, 3 minutes, cold. Then listen to Day 1 → Day 28 → today in a row. Speak a 1-minute self-review IN GERMAN: what improved, what are your TOP 2 recurring errors now. Those two errors become Phase-3 targets. Save the recording.", crit:"Recording saved, audibly smoother than Day 28, and your top-2 errors named out loud in German.", avoid:"Do NOT skip the three-way listen-through. Hearing your own progress is the single best motivation tool in this entire plan."},
+{d:51, t:"Target practice: your top-2 errors", task:"Take the 2 recurring errors you named yesterday. For each: build 10 spoken sentences that force exactly that structure, fast, in a row. Then record 1 free minute on any topic trying to keep both clean.", crit:"20 forced sentences done + the free minute has at most 1 occurrence of either error.", avoid:"Do NOT work on anything except those 2 errors. Personalized targets beat generic exercises ten to one."},
+{d:52, t:"Chunk drill: interrupting & holding the floor", task:"Drill these conversation-control chunks, each in 2 acted-out sentences:\n- Darf ich da kurz einhaken?\n- Da würde ich gern kurz widersprechen.\n- Moment, lass mich das kurz zu Ende bringen.\n- Verstehe ich dich richtig, dass …?\n- Da bin ich mir nicht so sicher, denn …\n- Genau darauf wollte ich hinaus!\n- Um auf … zurückzukommen: …\n- Wie meinst du das genau?", crit:"All 8 from memory, delivered with assertive intonation (record one pass and check you don't sound apologetic).", avoid:"Do NOT practice these meekly. The words only work with the confidence attached."},
+{d:53, t:"Solo debate: both sides", task:"Pick one thesis (e.g. „Noten in der Schule abschaffen“ or your own). Argue PRO for 2 minutes, then immediately CONTRA for 2 minutes — full conviction both ways. NEW RULE from today: max pause is now 2 seconds, not 3.", crit:"Both sides argued with at least 2 arguments each, under the new 2-second pause rule.", avoid:"Do NOT let the side you agree with get better arguments. If your CONTRA is weaker, do one more CONTRA minute."},
+{d:54, t:"REAL CONVERSATION #4", task:"15-minute conversation with a mission: respectfully DISAGREE at least twice, using Day 52's chunks („Da würde ich gern kurz widersprechen …“). Pick a harmless topic and take the other side on purpose if needed.", crit:"You disagreed twice in German using at least 3 conversation-control chunks, and the conversation survived it.", avoid:"Do NOT default to „ja, genau, stimmt“ all session. Polite agreement is fluent-sounding hiding."},
+{d:55, t:"Record → transcribe → correct #7: Relativsätze", task:"Describe 8 people/things in your life aloud, each with a relative clause: „Das ist der Nachbar, dessen Hund …“, „die App, mit der ich …“, „etwas, worauf ich stolz bin“. Include dessen/deren once and a wo(r)+preposition form once. Record, transcribe, check the pronouns.", crit:"8 relative clauses, at least 6 with correct pronoun+case — wrong ones rebuilt aloud 3×.", avoid:"Do NOT avoid the hard forms by rephrasing. Today you walk INTO dessen/deren, not around them."},
+{d:56, t:"Film scene: both roles", task:"Pick a 1-minute dialogue scene (film, series — German audio). Shadow BOTH characters, 4 passes, switching voices. Then play one role from memory against the muted clip.", crit:"You can deliver one character's lines from memory roughly in time with the scene.", avoid:"Do NOT pick a slow, formal scene. Pick fast and emotional — arguments and banter are the end boss of listening-while-speaking."},
+{d:57, t:"Pressure round: 8 × 45 seconds", task:"8 topics, 45 seconds each, NO gap between topics (timer running):\nGeld · Fehler machen · Mein bester Lehrer / meine beste Lehrerin · Werbung · Schlaf · Heimat · Glück · Pläne ändern\nSpeak in your best German but never stop moving.", crit:"All 8 done back-to-back, every start within 2 seconds, no English.", avoid:"Do NOT finish a topic early because 'nothing more comes'. If you run dry, zoom in: an example, a memory, the opposite case."},
+{d:58, t:"Week check: controversial opinion", task:"Record 4 minutes: „Eine Meinung, die ich vertrete, die viele nicht teilen“ — full structure (These, Argumente, Gegenargument fairly stated + rebuttal, Fazit). 2-second pause rule.", crit:"4 minutes, structure complete INCLUDING a fairly-stated counterargument you then rebut, pauses ≤2 seconds.", avoid:"Do NOT choose a fake-controversial softball. Mild discomfort is the signal you picked right."},
+{d:59, t:"Storytelling: the anecdote", task:"Tell one personal anecdote (something that actually happened to you) for 3 minutes WITH dramatic build: setup, complication, resolution. Use at least 4 of: plötzlich · auf einmal · es stellte sich heraus, dass · ausgerechnet · zum Glück · am Ende. Record it.", crit:"The story has a recognizable arc, uses 4+ narrative markers, and you'd genuinely tell it at a dinner table.", avoid:"Do NOT report events flatly in sequence („dann … dann … dann“). Tension words are today's deliverable."},
+{d:60, t:"Phase 2 exit check", task:"Draw one topic from Day 36's list (random!), record 2 minutes cold. Then transcribe the FIRST 60 seconds and count grammar errors of any kind.", crit:"3 or fewer errors in the transcribed minute, under the 2-second pause rule. If more: list them — they join your Phase-3 target list. Phase 2 cleared either way. 🎉", avoid:"Do NOT pick the topic yourself. Random draw or it doesn't count."},
+/* ===== PHASE 3 (61–90): Spontaneity & the real world ===== */
+{d:61, t:"REAL CONVERSATION #5 + phrase harvest", task:"15-minute conversation. NEW STANDING RULE for all remaining conversations: note 3 words or phrases your partner used that you understood but would never produce yourself. After the call, drill each in 2 sentences aloud.", crit:"Conversation held + 3 harvested phrases drilled into your active vocabulary.", avoid:"Do NOT note more than 3. Three used beats ten written down."},
+{d:62, t:"News react: instant commentary", task:"Listen to ONE 2-minute news item, then immediately record 90 seconds of REACTION (not retelling): Was halte ich davon? Wen betrifft das? Was würde ich tun? Opinion chunks + connectors mandatory.", crit:"90 seconds of commentary with at least 3 opinion structures, started within 5 seconds of the news ending.", avoid:"Do NOT retell the news — Day 20 was retelling. Today is your take, instantly. Comprehension → opinion with no buffering."},
+{d:63, t:"Sniper session: top-2 errors", task:"Record 2 minutes: „Was ich diese Woche gelernt habe“. Transcribe and check ONLY your personal top-2 error types (from Day 50/60). Count occurrences.", crit:"2 or fewer combined occurrences. More? Drill 10 forcing sentences per error and recheck with 1 fresh minute.", avoid:"Do NOT proofread for anything else. You are a sniper today, not a patrol."},
+{d:64, t:"Shadowing #6: maximum speed", task:"Find the fastest German speaker you can (rap verse, heated debate clip, fast YouTuber), 45–60 seconds. Shadow 6 passes. The target is mouth agility, not perfection.", crit:"By the last pass you stay attached for 30 consecutive seconds without dropping out completely.", avoid:"Do NOT slow the playback down. Train above race pace so the race feels slow."},
+{d:65, t:"Abstract Q&A: hard mode", task:"45 seconds per question, start within 3 seconds:\n- Was bedeutet Erfolg für dich?\n- Ist Ehrlichkeit immer richtig?\n- Macht Geld frei oder abhängig?\n- Brauchen Menschen Routine?\n- Ist Optimismus naiv?\n- Was macht eine gute Freundschaft aus?\n- Talent oder Disziplin — was zählt mehr?\n- Wann ist man erwachsen?\n- Sollte man immer seiner Leidenschaft folgen?\n- Was würdest du nie verzeihen?", crit:"10/10 with a clear position + 1 reason + 1 example each, instant starts.", avoid:"Do NOT philosophize your way into silence. A simple position fluently held beats a deep one that stalls."},
+{d:66, t:"REAL CONVERSATION #6: native speed", task:"15-minute conversation with one request up front: „Sprich bitte in normalem Tempo mit mir — nicht langsamer.“ Asking them to REPEAT is allowed; asking them to SLOW DOWN is not. Harvest 3 phrases.", crit:"15 minutes at natural speed without requesting slowdown (repeats are fine), 3 phrases harvested.", avoid:"Do NOT pretend to understand when you didn't. „Was heißt … genau?“ is fluent behavior; nodding emptily is not."},
+{d:67, t:"Week check: 5-minute drawn topic", task:"Draw one random topic from Day 65's abstract list. 5-minute monologue, recorded, 2-second pause rule, at least 6 advanced connectors, structure recognizable.", crit:"5 unbroken minutes on an abstract topic, ≤2-second pauses, 6+ advanced connectors.", avoid:"Do NOT trade correctness for speed today. Phase 3 standard is BOTH — that's what fluent means."},
+{d:68, t:"Modalpartikeln: sounding native", task:"The tiny words natives use constantly. Drill each in 2 sentences:\n- doch („Komm doch mit!“ / „Das ist doch klar.“)\n- mal („Schau mal …“ / „Warte mal kurz.“)\n- halt/eben („Ist halt so.“)\n- ja („Das ist ja interessant!“)\n- schon („Das stimmt schon, aber …“)\n- eigentlich („Eigentlich wollte ich …“)\nThen record 1 minute about your day using at least 4 of them naturally.", crit:"The 1-minute recording contains 4+ particles that sound dropped-in-naturally, not bolted on (listen back and judge).", avoid:"Do NOT try to translate the particles into your language. They're flavor, not meaning — learn them as attitude."},
+{d:69, t:"Explain it simply", task:"Read or listen to something genuinely complex for 3 minutes (Wirtschaft, Politik, Wissenschaft — e.g. a Deutschlandfunk piece). Then explain it aloud for 2 minutes to an imaginary 12-year-old: simple words, short sentences, an everyday analogy.", crit:"A 12-year-old would actually get it: no jargon survived, one analogy included, nothing read aloud from the source.", avoid:"Do NOT quote the source's formulations. Re-expressing ideas in your own simpler German is the C1 skill called mediation."},
+{d:70, t:"REAL CONVERSATION #7: you drive", task:"15-minute conversation where YOU are the host. Prepare 5 questions in your head (not on paper). Your job: the conversation never dies — every answer gets a follow-up question from you.", crit:"No dead air longer than a few seconds all session, and you asked at least 5 genuine follow-up questions. Harvest 3 phrases.", avoid:"Do NOT fall back into answering mode. Today the other person should talk 60% — because you're pulling skillfully."},
+{d:71, t:"Smooth self-repair", task:"Real fluent speakers make errors — and repair them without breaking stride: „… und dann habe ich gegangen — bin ich gegangen — und dann …“. Record 3 minutes on any topic. Every time you notice an error WHILE speaking, repair it mid-flow and keep going.", crit:"At least 3 audible smooth self-repairs with no full stop, no „ugh sorry“, no restart of the whole sentence.", avoid:"Do NOT aim for zero errors today. Errors are the raw material; the repair move is the skill."},
+{d:72, t:"Argue with the podcast", task:"Take an opinion piece or podcast segment. Play ~30 seconds, PAUSE, respond aloud for 30 seconds as if in the room („Da bin ich anderer Meinung, weil …“ / „Guter Punkt, allerdings …“). Repeat 6 rounds.", crit:"6 instant responses, each engaging with what was actually said (not a prepared general opinion).", avoid:"Do NOT listen to the whole thing first. React cold, segment by segment — real dialogue never gives you the whole argument in advance."},
+{d:73, t:"Long form: Mein Leben in fünf Jahren", task:"Record 6 minutes — your longest yet: „Mein Leben in fünf Jahren“ — Wohnen, Arbeit, Beziehungen, Deutsch. Mix tenses deliberately: Futur („ich werde …“), Konjunktiv („ich hätte gern …“), Präsens mit Zeitangabe.", crit:"6 unbroken minutes, 2-second pause rule, all three tense forms audibly used.", avoid:"Do NOT outline first. Six minutes of live structure IS the exercise."},
+{d:74, t:"REAL CONVERSATION #8 + self-rating", task:"15-minute conversation, then immediately rate yourself 1–5 on: Flow (pauses), Genauigkeit (errors), Wortschatz (range), Verstehen (their speed). Compare honestly with how conversation #1 felt on Day 33. Harvest 3 phrases.", crit:"Conversation done + 4 scores written down + your weakest category named (it picks Day 76's drill).", avoid:"Do NOT score yourself on 'accent'. It's the least important of the five and the most neurotic."},
+{d:75, t:"C1 exam simulation: Präsentation", task:"Goethe-C1-style task: draw a topic from Day 36's list, prepare 3 minutes IN YOUR HEAD (no notes), then record a 3-minute presentation: Einleitung → Pro-Seite → Contra-Seite → eigene Meinung → Schluss.", crit:"All 5 sections present and signposted („Zunächst …“, „Auf der anderen Seite …“, „Zusammenfassend …“), 3 full minutes.", avoid:"Do NOT write anything during prep time. Head-only preparation is exactly what the real exam — and real life — allows."},
+{d:76, t:"Weakest-link day", task:"Yesterday's lowest score picks today's drill:\n- Flow → 4/3/2 drill on „Was mir an Deutschland gefällt“\n- Genauigkeit → record 2 min, transcribe 1 min, drill every error 5×\n- Wortschatz → Day 45-style upgrade: 10 new defaults killed\n- Verstehen → Day 64-style max-speed shadowing, 6 passes", crit:"The matching drill completed to its original criterion.", avoid:"Do NOT pick the drill you enjoy. Lowest score decides — that's the whole point of measuring."},
+{d:77, t:"REAL CONVERSATION #9: friendly debate", task:"Propose a debate topic to your partner (Day 36's list works). You take the side you AGREE WITH LESS. 15 minutes, real positions, Day 52 chunks for the cut-and-thrust. Harvest 3 phrases.", crit:"You held the assigned side for the full debate with at least 3 arguments and 1 rebuttal of their point.", avoid:"Do NOT win at the cost of grammar collapse. Hold Phase-3 standard: both speed AND accuracy under pressure."},
+{d:78, t:"Live interpreting", task:"Play 30-second stretches of a podcast in YOUR native language, pause, render the content into German aloud (not word-for-word — the meaning, instantly). 8 rounds. This is the highest-pressure retrieval drill that exists.", crit:"8 rounds where the German version captures the core meaning, each started within 3 seconds of pausing.", avoid:"Do NOT translate word order literally. Grab the idea, REBUILD the sentence the German way."},
+{d:79, t:"Full-circle shadowing", task:"Return to your Day 3 clip — the exact same one. Shadow it 3 passes. Feel what 11 weeks did. Then shadow one NEW native-speed clip 3 passes for contrast.", crit:"The Day 3 clip now feels easy (full sync, first pass) — that contrast is your measured listening-speaking gain.", avoid:"Do NOT skip the old clip and just do new material. Today is deliberately a measurement, and you've earned the result."},
+{d:80, t:"4/3/2 finale: Freiheit", task:"4/3/2 drill (4→3→2 minutes) on an abstract topic: „Was bedeutet Freiheit für mich?“ Personal examples + abstract argument. Final round: 2-second pause rule.", crit:"Final 2-minute round dense, structured, under the 2-second rule — compare mentally with Day 2's struggle on 'Mein Alltag'.", avoid:"Do NOT stay in the abstract. Every abstract claim gets one concrete example — that's what makes spoken argument compelling."},
+{d:81, t:"Mein Alltag: the final round", task:"Record „Mein Alltag“ one last time, 2 minutes cold — the same topic as Days 2, 7 and 21. Then listen to the oldest version you have.", crit:"Zero pauses over 2 seconds, complex sentences throughout, and it should genuinely feel boringly easy.", avoid:"Do NOT spice up the topic to make it interesting. Boring topic, effortless delivery — effortless is the goal state."},
+{d:82, t:"REAL CONVERSATION #10: zero prep", task:"15-minute conversation with NO preparation, no topic planned, no warm-up. Walk in cold and let the conversation go wherever it goes. This is the real-life condition. Harvest 3 phrases.", crit:"15 minutes survived comfortably from a cold start, wherever the topic wandered.", avoid:"Do NOT secretly rehearse openers beforehand. The cold start IS the test."},
+{d:83, t:"Error sweep", task:"Record 2 minutes about yesterday's conversation (what was discussed, what was fun, what was hard). Transcribe the full 2 minutes and count ALL errors.", crit:"2 or fewer errors per minute → you're at conversational C1 accuracy; do a victory speed-round (Day 57 style, 4 topics). More → drill each error type 5× aloud.", avoid:"Do NOT count self-repaired slips as errors. Caught-and-fixed is fluent behavior, not failure."},
+{d:84, t:"The pitch", task:"Record a 2-minute pitch convincing a skeptical German friend of something you genuinely care about (a habit, a place, an idea, a cause). Structure + emotion + a call to action at the end: „Probier es einfach mal aus!“", crit:"A German listener would feel addressed and slightly persuaded: clear ask, real enthusiasm in the voice, 2-second pause rule.", avoid:"Do NOT deliver it flat. Persuasion is performed conviction — today your intonation does half the arguing."},
+{d:85, t:"REAL CONVERSATION #11: native speed, no safety net", task:"15-minute conversation, native speed (Day 66 rule), AND you steer it through at least one serious topic (news, work, a real problem) — not just pleasant chat. Harvest 3 phrases.", crit:"Serious topic sustained for 5+ minutes at natural speed with you contributing real positions.", avoid:"Do NOT steer back to comfortable autobiography topics you've told 10 times. New ground only."},
+{d:86, t:"Rapid fire: 15 questions", task:"15 questions, instant answers, ~30 seconds each, timer running continuously:\nLieblingsgeruch? · Letzte Lüge? · Beste Entscheidung des Jahres? · Stadt oder Land? · Was kannst du nicht ausstehen? · Frühaufsteher oder Nachteule? · Dein unnützes Talent? · Worüber kannst du stundenlang reden? · Was hast du zuletzt gegoogelt? · Welche Regel brichst du gern? · Dein Komfort-Essen? · Was macht dich sofort wütend? · Was würdest du nie wieder tun? · Welches Kompliment hörst du oft? · Wovon träumst du gerade?", crit:"15/15 with zero thinking-pauses before starting — the answer begins before the brain feels ready.", avoid:"Do NOT give one-word answers to escape. Minimum 2 sentences, even on „Lieblingsgeruch“."},
+{d:87, t:"Self-analysis auf Deutsch", task:"Listen to your Day 1 and Day 50 recordings. Then record 2 minutes IN GERMAN analyzing your own progress like a coach would: Was war damals schwach? Was ist jetzt stark? Woran erkenne ich das konkret? Was bleibt meine Baustelle?", crit:"A 2-minute meta-analysis in fluent German with concrete evidence cited from the recordings (that's C1 discourse about language itself).", avoid:"Do NOT do this analysis in your native language, even in your head. Thinking ABOUT German IN German is the graduation skill."},
+{d:88, t:"REAL CONVERSATION #12: the evaluation", task:"Tell your partner up front: „Heute ist meine Abschluss-Evaluation. Sprich normal mit mir und gib mir am Ende ehrliches Feedback zu drei Punkten: Flüssigkeit, Fehler, Natürlichkeit.“ Then have the best conversation you can.", crit:"15 minutes + three honest feedback points received and noted. (Expect at least one piece of genuinely good news.)", avoid:"Do NOT argue with the feedback or explain your errors away. Say „danke“, note it, use it."},
+{d:89, t:"FINAL BENCHMARK", task:"The Day 1 topic, expanded: „Wer ich bin, was ich mache — und was diese 90 Tage verändert haben.“ 5 minutes, recorded, one take, cold. Save it next to Day 1.", crit:"5 unbroken minutes · zero pauses over 2 seconds · transcribe any 60 seconds: ≤2 errors · audibly structured with advanced connectors. That recording is your evidence of spoken fluency.", avoid:"Do NOT script or rehearse it. One take. You don't get takes in real life, and you no longer need them."},
+{d:90, t:"Graduation & maintenance plan", task:"1) Listen to Day 1 and Day 89 back to back. Sit with that difference for a minute. 2) Record 1 minute in German: „Was ich erreicht habe und wie es weitergeht.“ 3) Decide your maintenance routine aloud: minimum 2 real conversations per week + 1 shadowing session, forever-ish.", crit:"You heard the Day 1 → Day 89 gap, recorded the closing minute, and committed (out loud, with named days of the week) to the maintenance routine.", avoid:"Do NOT treat today as 'finished with German'. Fluency is a fire you now know how to keep lit — the 90 days taught you the method, not just the language. 🎓"}
+];
+
+/* ================= STATE & APP ================= */
+const KEY="sprechzeit-v1";
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY))||{completed:{}}; }catch(e){ return {completed:{}}; } }
+function save(s){ localStorage.setItem(KEY, JSON.stringify(s)); }
+let state=load();
+function currentDay(){ for(let i=1;i<=90;i++){ if(!state.completed[i]) return i; } return 90; }
+let viewDay=currentDay();
+
+function phaseOf(d){ return PHASES.find(p=>d>=p.from&&d<=p.to); }
+function fmtBody(el, text){
+  el.innerHTML="";
+  const lines=text.split("\n");
+  let ul=null;
+  for(const ln of lines){
+    if(ln.startsWith("- ")){
+      if(!ul){ ul=document.createElement("ul"); el.appendChild(ul); }
+      const li=document.createElement("li"); li.textContent=ln.slice(2); ul.appendChild(li);
+    }else{
+      ul=null;
+      const p=document.createElement("div"); p.textContent=ln; el.appendChild(p);
+    }
+  }
+}
+function streak(){
+  const dates=new Set(Object.values(state.completed).map(v=>typeof v==="string"?v.slice(0,10):null).filter(Boolean));
+  let n=0; const day=new Date();
+  // today counts if done; otherwise start from yesterday
+  if(!dates.has(day.toISOString().slice(0,10))) day.setDate(day.getDate()-1);
+  while(dates.has(day.toISOString().slice(0,10))){ n++; day.setDate(day.getDate()-1); }
+  return n;
+}
+function render(){
+  const item=PLAN[viewDay-1], ph=phaseOf(viewDay);
+  document.getElementById("phaseChip").textContent=ph.name;
+  document.getElementById("dayTitle").textContent=`Day ${viewDay}: ${item.t}`;
+  fmtBody(document.getElementById("taskBody"), item.task);
+  fmtBody(document.getElementById("critBody"), item.crit);
+  fmtBody(document.getElementById("avoidBody"), item.avoid);
+  document.getElementById("whereTxt").textContent=`Day ${viewDay} of 90`;
+  document.getElementById("prevBtn").disabled = viewDay<=1;
+  document.getElementById("nextBtn").disabled = viewDay>=90;
+  const done=!!state.completed[viewDay];
+  document.getElementById("dayCard").classList.toggle("is-done", done);
+  document.getElementById("doneBtn").textContent = done ? "Undo ↩" : "Mark as done ✓";
+  // stats
+  const n=Object.keys(state.completed).length;
+  document.getElementById("stDone").textContent=n;
+  document.getElementById("stStreak").textContent=streak();
+  document.getElementById("stPhase").textContent=PHASES.indexOf(phaseOf(currentDay()))+1;
+  document.getElementById("bar").style.width=(n/90*100)+"%";
+  // grid
+  const grid=document.getElementById("grid"); grid.innerHTML="";
+  const cur=currentDay();
+  for(let i=1;i<=90;i++){
+    const c=document.createElement("button");
+    c.className="cell"+(state.completed[i]?" done":"")+(i===cur?" current":"");
+    c.textContent=i; c.title=`Day ${i}: ${PLAN[i-1].t}`;
+    c.onclick=()=>{ viewDay=i; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+    grid.appendChild(c);
+  }
+}
+document.getElementById("prevBtn").onclick=()=>{ if(viewDay>1){viewDay--; render();} };
+document.getElementById("nextBtn").onclick=()=>{ if(viewDay<90){viewDay++; render();} };
+document.getElementById("jumpBtn").onclick=()=>{ viewDay=currentDay(); render(); };
+document.getElementById("doneBtn").onclick=()=>{
+  if(state.completed[viewDay]) delete state.completed[viewDay];
+  else state.completed[viewDay]=new Date().toISOString();
+  save(state);
+  const wasDone=!!state.completed[viewDay];
+  if(wasDone && viewDay===currentDay()-0 && viewDay<90){ /* stay on the day so the banner shows */ }
+  render();
+};
+document.getElementById("resetBtn").onclick=()=>{
+  if(confirm("Really wipe all 90 days of progress? This cannot be undone.")){
+    state={completed:{}}; save(state); viewDay=1; render();
+  }
+};
+
+/* ===== Timer (15:00 countdown) ===== */
+let tLeft=15*60, tInt=null;
+const timerEl=document.getElementById("timer"), timerBtn=document.getElementById("timerBtn");
+function tShow(){ const m=Math.floor(tLeft/60), s=tLeft%60;
+  timerEl.textContent=`${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  timerEl.classList.toggle("alert", tLeft<=60 && tInt!==null);
+}
+function beep(){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.connect(g); g.connect(ctx.destination); o.frequency.value=880; g.gain.value=.15;
+    o.start(); setTimeout(()=>{o.stop(); ctx.close();},600);
+  }catch(e){}
+}
+timerBtn.onclick=()=>{
+  if(tInt){ clearInterval(tInt); tInt=null; timerBtn.textContent= tLeft===15*60?"Start timer":"Resume"; if(tLeft===0){tLeft=15*60; timerBtn.textContent="Start timer";} tShow(); return; }
+  if(tLeft===0) tLeft=15*60;
+  tInt=setInterval(()=>{ tLeft--; tShow();
+    if(tLeft<=0){ clearInterval(tInt); tInt=null; beep(); timerBtn.textContent="Restart timer"; }
+  },1000);
+  timerBtn.textContent="Pause"; tShow();
+};
+tShow();
+
+/* ===== Recorder (MediaRecorder) ===== */
+let mediaRec=null, chunks=[], lastBlob=null;
+const recBtn=document.getElementById("recBtn"), recState=document.getElementById("recState"),
+      player=document.getElementById("player"), dlBtn=document.getElementById("dlBtn");
+recBtn.onclick=async ()=>{
+  if(mediaRec && mediaRec.state==="recording"){ mediaRec.stop(); return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){
+    recState.textContent="Recording not supported here — use your phone's voice memo app instead.";
+    return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    chunks=[];
+    mediaRec=new MediaRecorder(stream);
+    mediaRec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+    mediaRec.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      lastBlob=new Blob(chunks,{type:mediaRec.mimeType||"audio/webm"});
+      player.src=URL.createObjectURL(lastBlob);
+      player.style.display="block"; dlBtn.style.display="inline-block";
+      recBtn.innerHTML="● Record again"; recState.innerHTML="";
+    };
+    mediaRec.start();
+    recBtn.textContent="■ Stop recording";
+    recState.innerHTML='<span class="rec-dot"></span>recording…';
+  }catch(err){
+    recState.textContent="Mic blocked. Allow microphone access, or use your phone's voice memo app — the plan works either way.";
+  }
+};
+dlBtn.onclick=()=>{
+  if(!lastBlob) return;
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(lastBlob);
+  const ext=(lastBlob.type.includes("mp4")||lastBlob.type.includes("aac"))?"m4a":"webm";
+  a.download=`sprechzeit-tag-${String(viewDay).padStart(2,"0")}.${ext}`;
+  a.click();
+};
+
+render();
+</script>
+</body>
+</html>
