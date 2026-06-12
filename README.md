@@ -9,7 +9,7 @@ Open `index.html` in any browser — it works on mobile and desktop with no buil
 - **Locally:** double-click `index.html`, or run `python3 -m http.server` and open `http://localhost:8000` (the built-in voice recorder needs `localhost` or HTTPS to access the mic; everything else works from a plain file).
 - **On your phone:** enable GitHub Pages for this repo (Settings → Pages → deploy from branch) and open the URL. Add it to your home screen — it behaves like an app.
 
-Progress is stored in your browser (localStorage), so use the same browser/device throughout, or just tap off the days you've done if you switch.
+Progress is stored in your browser (localStorage). To use the app on several devices, open **☁️ Geräte-Sync** at the bottom of the page: create a sync code on one device and enter it on the other — progress *and* recordings then sync automatically (backed by a small Supabase project; the code is the only key to your data, so treat it like a password).
 
 ## How each day works
 
@@ -46,5 +46,7 @@ The difficulty ratchets: allowed pauses shrink 3 s → 2 s, monologues grow 2 �
 
 - 15-minute countdown timer (beeps when time is up)
 - Built-in voice recorder with playback and download (save your benchmark recordings!)
+- Recordings persist on-device in IndexedDB
+- ☁️ Cross-device sync of progress and recordings via a private sync code (Supabase-backed)
 - Progress grid for all 90 days, done-count, and streak counter
 - Works offline once loaded; dark mode follows your system setting

@@ -147,6 +147,17 @@
   details.method p{margin:10px 0}
   .footer-actions{margin-top:22px}
 
+  .syncrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0}
+  .syncinput{flex:1; min-width:190px; background:#fbfaf6; border:1px solid var(--line);
+    border-radius:14px; padding:12px 14px; font-size:.92rem; color:var(--ink);
+    font-family:ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px}
+  .syncinput:focus{outline:2px solid var(--green); outline-offset:-1px}
+  .synccode{background:var(--inner); border:1px dashed #c9c4b4; border-radius:14px;
+    padding:12px 14px; margin:10px 0; font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:1.02rem; letter-spacing:2px; color:var(--ink); text-align:center;
+    user-select:all; -webkit-user-select:all; word-break:break-all}
+  .recitem .cloud{color:var(--muted); font-size:.85rem}
+
   @media (max-width:480px){
     .wrap{padding:14px 12px}
     h1{font-size:1.8rem}
@@ -206,7 +217,7 @@
       <button class="btn ghost" id="dlBtn" style="display:none">⬇ Als Datei sichern</button>
       <span id="recState"></span>
       <audio id="player" controls style="display:none"></audio>
-      <span class="rec-note">Aufnahmen werden automatisch auf diesem Gerät gespeichert und erscheinen hier beim jeweiligen Tag. An Benchmark-Tagen (1, 28, 50, 89) zusätzlich mit ⬇ als Datei sichern — als Backup, falls der Browser-Speicher geleert wird.</span>
+      <span class="rec-note">Aufnahmen werden automatisch auf diesem Gerät gespeichert und erscheinen hier beim jeweiligen Tag. Mit aktivem ☁️ Geräte-Sync (unten) sind sie auch auf deinen anderen Geräten verfügbar. An Benchmark-Tagen (1, 28, 50, 89) zusätzlich mit ⬇ als Datei sichern.</span>
       <div class="reclist" id="dayRecs"></div>
     </div>
   </div>
@@ -225,6 +236,30 @@
     <summary>🎙 Meine Aufnahmen (<span id="recCount">0</span>)</summary>
     <p>Alle Aufnahmen, nach Tag sortiert — ideal für die Benchmark-Vergleiche (Tag 1 → 28 → 50 → 89).</p>
     <div class="reclist" id="allRecs"></div>
+  </details>
+
+  <details class="method" id="syncBox">
+    <summary>☁️ Geräte-Sync (<span id="syncStateTxt">aus</span>)</summary>
+    <p>Synchronisiert deinen Fortschritt und deine Aufnahmen zwischen Handy und Computer. Erzeuge auf einem Gerät einen Code und gib ihn auf dem anderen Gerät ein — fertig.</p>
+    <p><b>Wichtig:</b> Der Code ist der einzige Schlüssel zu deinen Daten. Behandle ihn wie ein Passwort und teile ihn mit niemandem.</p>
+    <div id="syncOff">
+      <div class="syncrow">
+        <button class="btn primary" id="syncCreateBtn">Neuen Sync-Code erzeugen</button>
+      </div>
+      <div class="syncrow">
+        <input class="syncinput" id="syncInput" placeholder="…oder Code vom anderen Gerät" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button class="btn ghost" id="syncJoinBtn">Verbinden</button>
+      </div>
+    </div>
+    <div id="syncOn" style="display:none">
+      <div class="synccode" id="syncCodeTxt"></div>
+      <div class="syncrow">
+        <button class="btn ghost" id="syncCopyBtn">Code kopieren</button>
+        <button class="btn ghost" id="syncNowBtn">Jetzt synchronisieren</button>
+        <button class="btn danger" id="syncOffBtn">Trennen</button>
+      </div>
+      <p class="rec-note" id="syncInfo"></p>
+    </div>
   </details>
 
   <details class="method">
@@ -442,16 +477,23 @@ document.getElementById("prevBtn").onclick=()=>{ if(viewDay>1){viewDay--; active
 document.getElementById("nextBtn").onclick=()=>{ if(viewDay<90){viewDay++; activeTab="task"; render();} };
 document.getElementById("jumpBtn").onclick=()=>{ viewDay=currentDay(); activeTab="task"; render(); };
 document.getElementById("doneBtn").onclick=()=>{
-  if(state.completed[viewDay]) delete state.completed[viewDay];
-  else state.completed[viewDay]=new Date().toISOString();
-  save(state);
-  const wasDone=!!state.completed[viewDay];
-  if(wasDone && viewDay===currentDay()-0 && viewDay<90){ /* stay on the day so the banner shows */ }
-  render();
+  const now=new Date().toISOString();
+  if(state.completed[viewDay]){
+    delete state.completed[viewDay];
+    (state.removed||(state.removed={}))[viewDay]=now; // tombstone, so sync doesn't resurrect it
+  }else{
+    state.completed[viewDay]=now;
+    if(state.removed) delete state.removed[viewDay];
+  }
+  save(state); render(); queueSync();
 };
 document.getElementById("resetBtn").onclick=()=>{
-  if(confirm("Wirklich den Fortschritt aller 90 Tage löschen? Das kann nicht rückgängig gemacht werden.")){
-    state={completed:{}}; save(state); viewDay=1; activeTab="task"; render();
+  if(confirm("Wirklich den Fortschritt aller 90 Tage löschen? Das kann nicht rückgängig gemacht werden."+(syncCode()?" (Wirkt über den Geräte-Sync auch auf deine anderen Geräte.)":""))){
+    const now=new Date().toISOString();
+    state.removed=state.removed||{};
+    for(const d in state.completed) state.removed[d]=now;
+    state.completed={};
+    save(state); viewDay=1; activeTab="task"; render(); queueSync();
   }
 };
 
@@ -519,28 +561,45 @@ function recRow(r, withTag){
     div.appendChild(t);
   }
   const m=document.createElement("span"); m.className="date";
-  m.textContent=new Date(r.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+fmtSize(r.blob.size);
+  m.textContent=new Date(r.ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+fmtSize(r.blob?r.blob.size:(r.size||0));
   div.appendChild(m);
+  if(r.remote){
+    const c=document.createElement("span"); c.className="cloud"; c.textContent="☁"; c.title="Liegt im Geräte-Sync (anderes Gerät)";
+    div.appendChild(c);
+  }
   const dl=document.createElement("button"); dl.className="mini"; dl.textContent="⬇"; dl.title="Als Datei sichern";
-  dl.onclick=()=>{
-    const a=document.createElement("a"); const u=URL.createObjectURL(r.blob);
+  dl.onclick=async ()=>{
+    let blob=r.blob;
+    if(!blob){ try{ blob=await (await fetch(recCloudUrl(r))).blob(); }catch(e){ alert("Download fehlgeschlagen — bitte Internetverbindung prüfen."); return; } }
+    const a=document.createElement("a"); const u=URL.createObjectURL(blob);
     a.href=u;
     a.download=`sprechzeit-tag-${String(r.day).padStart(2,"0")}-${new Date(r.ts).toISOString().slice(0,10)}.${extOf(r.mime)}`;
     a.click(); setTimeout(()=>URL.revokeObjectURL(u),10000);
   };
   div.appendChild(dl);
   const del=document.createElement("button"); del.className="mini del"; del.textContent="✕"; del.title="Löschen";
-  del.onclick=()=>{ if(confirm(`Aufnahme von Tag ${r.day} wirklich löschen?`)) idbDel(r.id).then(renderRecs); };
+  del.onclick=()=>{
+    const everywhere=syncCode()?" (auf allen Geräten)":"";
+    if(!confirm(`Aufnahme von Tag ${r.day} wirklich löschen${everywhere}?`)) return;
+    const p=r.id!=null?idbDel(r.id):Promise.resolve();
+    p.then(()=>{ cloudForgetRec(r.day+"-"+r.ts); renderRecs(); });
+  };
   div.appendChild(del);
   const au=document.createElement("audio"); au.controls=true; au.preload="none";
-  const u=URL.createObjectURL(r.blob); recUrls.push(u); au.src=u;
+  if(r.blob){ const u=URL.createObjectURL(r.blob); recUrls.push(u); au.src=u; }
+  else au.src=recCloudUrl(r);
   div.appendChild(au);
   return div;
 }
 async function renderRecs(){
   let all=[];
-  try{ all=await idbAll(); }catch(e){ return; }
+  try{ all=await idbAll(); }catch(e){ all=[]; }
   recUrls.forEach(u=>URL.revokeObjectURL(u)); recUrls=[];
+  // recordings known from the sync index but not stored on this device
+  const localKeys=new Set(all.map(r=>r.day+"-"+r.ts));
+  for(const r of (state.recs||[])){
+    if(!localKeys.has(r.key)) all.push({day:r.day, ts:r.ts, mime:r.mime, size:r.size, path:r.path, remote:true});
+  }
   all.sort((a,b)=>(a.day-b.day)||(a.ts-b.ts));
   const dayBox=document.getElementById("dayRecs"); dayBox.innerHTML="";
   all.filter(r=>r.day===viewDay).forEach(r=>dayBox.appendChild(recRow(r,false)));
@@ -574,6 +633,7 @@ recBtn.onclick=async ()=>{
         if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
         await idbAdd({day:recDay, ts:Date.now(), mime:lastBlob.type, blob:lastBlob});
         recState.textContent="✓ Gespeichert";
+        queueSync();
         setTimeout(()=>{ if(recState.textContent==="✓ Gespeichert") recState.textContent=""; },3000);
         player.style.display="none"; dlBtn.style.display="none";
       }catch(e){
@@ -599,7 +659,149 @@ dlBtn.onclick=()=>{
   a.click();
 };
 
+/* ===== Geräte-Sync (Supabase) =====
+   The sync code is the only credential: server state is reachable solely via
+   RPCs keyed by the code, and recordings live under an unguessable code/ path.
+   Progress uses tombstones (state.removed / state.recsRemoved) so un-marking
+   a day or deleting a recording propagates instead of being resurrected. */
+const SB_URL="https://pveomdlyyswlzuhxetah.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2ZW9tZGx5eXN3bHp1aHhldGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYyNDUyMzgsImV4cCI6MjA5MTgyMTIzOH0.-ZN1DDK_btu5953MEgyWVVkqzE_xo_2ePHfZPcRYjSU";
+const SYNC_KEY="sprechzeit-sync-code";
+function syncCode(){ return localStorage.getItem(SYNC_KEY)||""; }
+function recCloudUrl(r){ return `${SB_URL}/storage/v1/object/public/sprechzeit/${r.path}`; }
+
+async function sbRpc(fn, body){
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:"POST",
+    headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY, "Content-Type":"application/json"},
+    body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("Sync-Server antwortet nicht ("+r.status+")");
+  const t=await r.text();
+  return t && t!=="null" ? JSON.parse(t) : null;
+}
+async function sbUpload(path, blob){
+  const r=await fetch(`${SB_URL}/storage/v1/object/sprechzeit/${path}`,{method:"POST",
+    headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY,
+      "Content-Type":(blob.type||"audio/webm").split(";")[0]},
+    body:blob});
+  if(!r.ok && r.status!==409) throw new Error("Upload fehlgeschlagen ("+r.status+")"); // 409 = already there
+}
+function sbRemove(path){
+  return fetch(`${SB_URL}/storage/v1/object/sprechzeit/${path}`,{method:"DELETE",
+    headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY}}).catch(()=>{});
+}
+
+function mergeStates(a,b){
+  const completed={...(a.completed||{}), ...(b.completed||{})};
+  const removed={...(a.removed||{}), ...(b.removed||{})};
+  for(const d in removed){
+    if(completed[d] && completed[d]>removed[d]) delete removed[d]; // re-completed after removal
+    else delete completed[d];
+  }
+  const byKey={};
+  (a.recs||[]).concat(b.recs||[]).forEach(r=>{ if(r&&r.key) byKey[r.key]=r; });
+  const recsRemoved={...(a.recsRemoved||{}), ...(b.recsRemoved||{})};
+  for(const k in recsRemoved) delete byKey[k];
+  return {completed, removed, recs:Object.values(byKey), recsRemoved};
+}
+
+let syncBusy=false, syncAgain=false, syncTimer=null, lastAutoPull=0;
+function syncStatus(msg, isErr){
+  const el=document.getElementById("syncInfo");
+  el.textContent=msg; el.style.color=isErr?"var(--bad)":"";
+}
+async function syncNow(){
+  const code=syncCode();
+  if(!code) return;
+  if(syncBusy){ syncAgain=true; return; }
+  syncBusy=true;
+  syncStatus("Synchronisiere …");
+  try{
+    const remote=(await sbRpc("sprechzeit_get",{p_code:code}))||{};
+    let merged=mergeStates(remote, state);
+    // upload recordings that exist only on this device
+    let local=[];
+    try{ local=await idbAll(); }catch(e){}
+    const have=new Set(merged.recs.map(r=>r.key));
+    for(const r of local){
+      const key=r.day+"-"+r.ts;
+      if(have.has(key)||merged.recsRemoved[key]) continue;
+      const path=`${code}/${key}.${extOf(r.mime)}`;
+      await sbUpload(path, r.blob);
+      merged.recs.push({key, day:r.day, ts:r.ts, mime:r.mime, size:r.blob.size, path});
+    }
+    state.completed=merged.completed; state.removed=merged.removed;
+    state.recs=merged.recs; state.recsRemoved=merged.recsRemoved;
+    save(state);
+    await sbRpc("sprechzeit_set",{p_code:code, p_state:merged});
+    syncStatus("Zuletzt synchronisiert: "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}));
+    render();
+  }catch(e){
+    syncStatus("Sync fehlgeschlagen: "+(e&&e.message||e)+" — wird beim nächsten Mal erneut versucht.", true);
+  }finally{
+    syncBusy=false;
+    if(syncAgain){ syncAgain=false; queueSync(); }
+  }
+}
+function queueSync(){
+  if(!syncCode()) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(syncNow, 800);
+}
+function cloudForgetRec(key){
+  const rec=(state.recs||[]).find(r=>r.key===key);
+  if(rec){
+    state.recs=state.recs.filter(r=>r.key!==key);
+    (state.recsRemoved||(state.recsRemoved={}))[key]=new Date().toISOString();
+    sbRemove(rec.path);
+    save(state); queueSync();
+  }
+}
+
+function newSyncCode(){
+  const abc="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no I/L/O/0/1
+  const buf=new Uint8Array(20); crypto.getRandomValues(buf);
+  let s=""; for(let i=0;i<20;i++){ if(i&&i%4===0)s+="-"; s+=abc[buf[i]%abc.length]; }
+  return s;
+}
+function renderSync(){
+  const code=syncCode();
+  document.getElementById("syncStateTxt").textContent=code?"aktiv ✓":"aus";
+  document.getElementById("syncOff").style.display=code?"none":"";
+  document.getElementById("syncOn").style.display=code?"":"none";
+  document.getElementById("syncCodeTxt").textContent=code;
+}
+document.getElementById("syncCreateBtn").onclick=()=>{
+  localStorage.setItem(SYNC_KEY, newSyncCode());
+  renderSync();
+  document.getElementById("syncBox").open=true;
+  syncNow();
+};
+document.getElementById("syncJoinBtn").onclick=()=>{
+  const code=document.getElementById("syncInput").value.toUpperCase().replace(/\s+/g,"");
+  if(code.replace(/-/g,"").length<16){ alert("Der Code ist zu kurz — bitte den vollständigen Code vom anderen Gerät eingeben."); return; }
+  localStorage.setItem(SYNC_KEY, code);
+  document.getElementById("syncInput").value="";
+  renderSync(); syncNow();
+};
+document.getElementById("syncCopyBtn").onclick=async ()=>{
+  try{ await navigator.clipboard.writeText(syncCode()); syncStatus("Code kopiert — auf dem anderen Gerät einfügen."); }
+  catch(e){ syncStatus("Kopieren nicht möglich — Code bitte markieren und manuell kopieren.", true); }
+};
+document.getElementById("syncNowBtn").onclick=syncNow;
+document.getElementById("syncOffBtn").onclick=()=>{
+  if(!confirm("Sync auf diesem Gerät trennen? Deine Daten bleiben erhalten — mit dem Code kannst du dich jederzeit wieder verbinden.")) return;
+  localStorage.removeItem(SYNC_KEY);
+  syncStatus(""); renderSync();
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible" && syncCode() && Date.now()-lastAutoPull>30000){
+    lastAutoPull=Date.now(); syncNow();
+  }
+});
+
 render();
+renderSync();
+if(syncCode()) syncNow();
 </script>
 </body>
 </html>
